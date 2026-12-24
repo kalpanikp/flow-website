@@ -25,6 +25,10 @@
   var isPackage = path.indexOf('flowpartypackage') !== -1;
   if (isPackage) fbq('track', 'ViewContent', { content_name: 'Flow Party Package', content_category: 'Party Package' });
 
+  // New Year's Eve booking page (/nye)
+  var isNye = /^\/nye(\.html)?\/?$/.test(path);
+  if (isNye) fbq('track', 'ViewContent', { content_name: "New Year's Eve 2026", content_category: 'NYE' });
+
   function ctx() { try { return window.CPLS_CONTEXT ? window.CPLS_CONTEXT() : null; } catch (e) { return null; } }
 
   document.addEventListener('click', function (e) {
@@ -40,7 +44,10 @@
     }
     // WhatsApp
     if (el.id === 'waBtn' || href.indexOf('wa.me') !== -1 || href.indexOf('whatsapp') !== -1) {
-      if (isPackage) {
+      if (isNye && el.id === 'waBtn') {
+        var n = window.NYE_CONTEXT ? window.NYE_CONTEXT() : {};
+        fbq('track', 'Lead', { content_name: 'NYE WhatsApp Booking', content_category: 'NYE', currency: 'INR', value: n.value || 0, num_items: n.guests || 0 });
+      } else if (isPackage) {
         var c = ctx(), p = { content_name: 'Party Package WhatsApp Enquiry', currency: 'INR' };
         if (c) { p.content_category = c.package || 'Party Package'; if (+c.estimate) p.value = +c.estimate; if (c.guests) p.num_items = +c.guests || undefined; }
         fbq('track', 'Lead', p);
