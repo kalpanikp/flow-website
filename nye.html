@@ -152,6 +152,7 @@ a{color:inherit}
 .slip .note{font-size:15px;line-height:1.4;margin:10px 0 16px}
 .slip label{display:block;font-weight:600;margin:16px 0 6px}
 .slip input{width:100%;height:52px;border:2px solid #1b020855;border-radius:14px;padding:0 14px;font:400 17px Outfit;background:#fff;color:#1b0208}
+.slip input[aria-invalid=true]{border-color:#d3002d}.bkerr{color:#a80024;font-weight:600;margin:8px 0 0}.bkerr:empty{display:none}
 .slip .btn{width:100%;margin-top:10px;background:#d3002d;color:#fff}
 .slip .btn:hover{background:#b30026}
 .slip .btn.ghost{background:none;color:#1b0208}
@@ -244,7 +245,11 @@ dialog .x{background:none;border:0;color:#fff;font:600 16px Outfit;min-height:44
       <div class="num tot" id="sTot" aria-live="polite"></div>
       <p class="note"><b>100% comes off your final bill.</b> You pay this in advance to confirm. Our manager sends the payment details on WhatsApp.</p>
       <label for="nm">Your name</label>
-      <input id="nm" autocomplete="name" maxlength="60">
+      <input id="nm" autocomplete="name" maxlength="60" required aria-describedby="bkErr">
+      <label for="ph">Mobile number</label>
+      <input id="ph" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="98XXXXXXXX" required aria-describedby="bkErr">
+      <p class="bkerr" id="bkErr" role="alert"></p>
+      <p class="note">We only use your number to confirm this booking.</p>
       <a class="btn" id="waBtn" target="_blank" rel="noopener" href="https://wa.me/919899199141">Book on WhatsApp</a>
       <a class="btn ghost" href="tel:+919899199141">Call 98991 99141</a>
     </aside>
@@ -440,6 +445,61 @@ const bars = new IntersectionObserver(es=>{ es.forEach(e=>seen[e.target.classNam
 document.querySelectorAll('.hero,.book,.end').forEach(e=>bars.observe(e));
 render();
 }
+</script>
+<script>
+/* NYE visitors and guests -> Revello (NYE tab). Temporary: remove after New Year. Add ?rv_off to the link to test without sending. */
+(function(){
+  'use strict';
+  var KEY='AIzaSyAFXq33LXbzvH-zSUnJgJFPCxDLVWYGsIg', DB='projects/cpls-e5fdf/databases/(default)/documents';
+  var OFF=/[?&]rv_off/.test(location.search) || Date.now()>Date.parse('2027-01-02T00:00:00+05:30');
+  var $=function(i){ return document.getElementById(i); };
+  function store(s,k,v){ try{ if(v===undefined) return s().getItem(k); s().setItem(k,v); }catch(e){ return null; } }
+  var L=function(){ return localStorage; }, SS=function(){ return sessionStorage; };
+  function rid(n){ var a='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',s='',r=crypto.getRandomValues(new Uint8Array(n)); for(var i=0;i<n;i++) s+=a[r[i]%62]; return s; }
+  var VID=store(L,'nye_vid')||rid(16); store(L,'nye_vid',VID);
+  function source(){
+    var s=store(SS,'nye_src'); if(s) return s;
+    var q=new URLSearchParams(location.search); s=q.get('src')||q.get('utm_source');
+    if(!s&&q.get('fbclid')) s='meta-ad'; if(!s&&q.get('gclid')) s='google-ad';
+    if(!s&&document.referrer){ try{ var h=new URL(document.referrer).hostname.replace(/^www\./,''); s= h===location.hostname.replace(/^www\./,'')?'website': /instagram/.test(h)?'instagram': /facebook|fb\./.test(h)?'facebook': /whatsapp|wa\.me/.test(h)?'whatsapp': /google\./.test(h)?'google': h; }catch(e){} }
+    s=(s||'direct').toLowerCase().replace(/[^a-z0-9._-]/g,'-').slice(0,40); store(SS,'nye_src',s); return s;
+  }
+  var SRC=source(), DEV=matchMedia('(pointer:coarse)').matches||innerWidth<760?'mobile':'desktop';
+  function send(coll,d){
+    d.vid=VID; d.src=SRC; d.dev=DEV; if(OFF) return;
+    var f={}; for(var k in d) f[k]=typeof d[k]==='number'?{integerValue:String(d[k])}:{stringValue:String(d[k])};
+    fetch('https://firestore.googleapis.com/v1/'+DB+':commit?key='+KEY,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:[{update:{name:DB+'/'+coll+'/'+rid(20),fields:f},updateTransforms:[{fieldPath:'ts',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:false}}]})}).catch(function(){});
+  }
+  var last={};
+  function ev(type,label){ var k=type+label,n=Date.now(); if(last[k]&&n-last[k]<1500) return; last[k]=n; send('nyeEvents',{type:type,label:String(label||'').slice(0,40)}); }
+
+  function view(){ ev('view',''); }
+  if(document.prerendering) document.addEventListener('prerenderingchange',view,{once:true}); else view();
+  var sec=0, tm=setInterval(function(){ if(document.visibilityState==='visible'&&++sec>=30){ clearInterval(tm); ev('engaged','30s'); } },1000);
+
+  /* booking: name and mobile are needed before WhatsApp opens */
+  var nm=$('nm'), ph=$('ph'), err=$('bkErr');
+  ph.value=store(L,'nye_phone')||'';
+  function phone(){ var d=ph.value.replace(/\D/g,''); if(d.length===12&&d.slice(0,2)==='91') d=d.slice(2); else if(d.length===11&&d[0]==='0') d=d.slice(1); return d; }
+  function okPhone(d){ return d.length===10? /^[6-9]/.test(d) : /^\s*(\+|00)/.test(ph.value)&&d.length>=10&&d.length<=15; }
+  function check(){ var a=nm.value.trim().length>=2, b=okPhone(phone()); nm.setAttribute('aria-invalid',!a); ph.setAttribute('aria-invalid',!b); err.textContent= !a&&!b?'Add your name and mobile number to book.': !a?'Add your name to book.': !b?'Enter a valid 10-digit mobile number.':''; return a&&b; }
+  [nm,ph].forEach(function(i){ i.addEventListener('input',function(){ if(err.textContent) check(); }); });
+  ph.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); $('waBtn').click(); } });
+  $('waBtn').addEventListener('click',function(e){
+    if(!check()){ e.preventDefault(); e.stopPropagation(); (nm.getAttribute('aria-invalid')==='true'?nm:ph).focus(); ev('click','details-missing'); return; }
+    var c=window.NYE_CONTEXT(), d={name:nm.value.trim().slice(0,60),phone:phone(),guests:c.guests,area:c.area}, sig=JSON.stringify(d);
+    ev('click','whatsapp'); store(L,'nye_phone',d.phone);
+    if(store(SS,'nye_sent')!==sig){ store(SS,'nye_sent',sig); send('nyeLeads',d); }
+  });
+  document.addEventListener('click',function(e){
+    var el=e.target.closest&&e.target.closest('a,button'); if(!el||el.id==='waBtn') return;
+    var h=(el.getAttribute('href')||'').toLowerCase();
+    if(el.id==='bigCall') ev('click','big-call'); else if(el.id==='bigWa') ev('click','big-whatsapp');
+    else if(h.indexOf('tel:')===0) ev('click','call'); else if(/instagram\.com/.test(h)) ev('click','instagram'); else if(/google\.com\/maps|maps\.google/.test(h)) ev('click','directions');
+    else if(el.closest('#chips')){ if(+el.dataset.g>8) ev('click','big-open'); else ev('select','guests '+el.dataset.g); }
+    else if(el.closest('#zones')) ev('select','area '+el.dataset.z); else if(el.id==='any') ev('select','area any');
+  });
+})();
 </script>
 </body>
 </html>
